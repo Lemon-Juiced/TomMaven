@@ -1,0 +1,158 @@
+<%@ page import="java.net.URLEncoder" %>
+<%@ page import="java.util.Collections" %>
+<%@ page import="java.util.List" %>
+<%@ page import="java.util.Map" %>
+
+<%!
+    private String esc(String value) {
+        if (value == null) {
+            return "";
+        }
+        return value
+                .replace("&", "&amp;")
+                .replace("<", "&lt;")
+                .replace(">", "&gt;")
+                .replace("\"", "&quot;")
+                .replace("'", "&#39;");
+    }
+%>
+
+<%
+    String contextPath = request.getContextPath();
+    String titleValue = (String) request.getAttribute("title");
+    String repoWarning = (String) request.getAttribute("repoWarning");
+    String parentPath = (String) request.getAttribute("parentPath");
+
+    List<Map<String, Object>> entries = (List<Map<String, Object>>) request.getAttribute("entries");
+    if (entries == null) {
+        entries = Collections.emptyList();
+    }
+
+    List<Map<String, String>> breadcrumbs = (List<Map<String, String>>) request.getAttribute("breadcrumbs");
+    if (breadcrumbs == null) {
+        breadcrumbs = Collections.emptyList();
+    }
+
+    if (repoWarning == null) {
+        repoWarning = "";
+    }
+
+%>
+
+<main class="container maven-app">
+    <section class="panel title-panel">
+        <h2><%= esc(titleValue) %></h2>
+    </section>
+
+    <section class="panel">
+            <h3>Structure</h3>
+            <div class="breadcrumb structure-path">
+                <span>Path:</span>
+                <% for (int i = 0; i < breadcrumbs.size(); i++) {
+                    Map<String, String> crumb = breadcrumbs.get(i);
+                %>
+                    <a href="<%= contextPath %>/browser?path=<%= URLEncoder.encode(crumb.get("path"), "UTF-8") %>"><%= esc(crumb.get("name")) %></a>
+                    <% if (i < breadcrumbs.size() - 1) { %><span>/</span><% } %>
+                <% } %>
+            </div>
+
+            <% if (!repoWarning.isEmpty()) { %>
+                <p class="warning"><%= esc(repoWarning) %></p>
+            <% } %>
+
+            <ul class="file-list">
+                <% for (int i = 0; i < entries.size(); i++) {
+                    Map<String, Object> entry = entries.get(i);
+                    boolean isDirectory = Boolean.TRUE.equals(entry.get("directory"));
+                    String entryPath = String.valueOf(entry.get("path"));
+                    String entryName = String.valueOf(entry.get("name"));
+                    boolean dependencyCopyEnabled = Boolean.TRUE.equals(entry.get("dependencyCopyEnabled"));
+                    String dependencySnippet = String.valueOf(entry.get("dependencySnippet"));
+                %>
+                    <li class="<%= isDirectory ? "dir" : "file" %>">
+                        <div class="file-main">
+                            <% if (isDirectory) { %>
+                                <a class="file-name" href="<%= contextPath %>/browser?path=<%= URLEncoder.encode(entryPath, "UTF-8") %>"><%= esc(entryName) %></a>
+                            <% } else if (dependencyCopyEnabled) { %>
+                                <span class="file-name"><%= esc(entryName) %></span>
+                            <% } else { %>
+                                <a class="file-name" href="<%= contextPath %>/browser?path=<%= URLEncoder.encode(entryPath, "UTF-8") %>"><%= esc(entryName) %></a>
+                            <% } %>
+                        </div>
+                        <div class="file-actions">
+                            <span class="meta"><%= isDirectory ? "directory" : String.valueOf(entry.get("size")) + " bytes" %></span>
+                            <% if (dependencyCopyEnabled) { %>
+                                <button type="button" class="copy-entry-btn" data-source-id="dep-<%= i %>">Copy</button>
+                                <pre id="dep-<%= i %>" class="copy-source"><%= esc(dependencySnippet) %></pre>
+                            <% } %>
+                        </div>
+                    </li>
+                <% } %>
+                <% if (entries.isEmpty()) { %>
+                    <li class="empty">No entries in this location.</li>
+                <% } %>
+            </ul>
+            <p id="copyStatus" class="muted"></p>
+            <div class="toolbar row-actions">
+                <% if (parentPath != null && !parentPath.isEmpty()) { %>
+                    <a class="button secondary" href="<%= contextPath %>/browser?path=<%= URLEncoder.encode(parentPath, "UTF-8") %>">Up One Level</a>
+                <% } %>
+            </div>
+            <div class="repo-root-row">
+                <a class="button" href="<%= contextPath %>/browser">Repository Root</a>
+            </div>
+    </section>
+
+</main>
+
+<script>
+(function () {
+    var status = document.getElementById("copyStatus");
+
+    function setStatus(message) {
+        if (status) {
+            status.textContent = message;
+        }
+    }
+
+    function copyText(text) {
+        if (!text.trim()) {
+            setStatus("Nothing to copy.");
+            return;
+        }
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(function () {
+                setStatus("Copied.");
+            }).catch(function () {
+                setStatus("Copy failed.");
+            });
+            return;
+        }
+
+        var textArea = document.createElement("textarea");
+        textArea.value = text;
+        document.body.appendChild(textArea);
+        textArea.select();
+        try {
+            document.execCommand("copy");
+            setStatus("Copied.");
+        } catch (e) {
+            setStatus("Copy failed.");
+        }
+        document.body.removeChild(textArea);
+    }
+
+    document.addEventListener("click", function (event) {
+        var button = event.target.closest(".copy-entry-btn");
+        if (!button) {
+            return;
+        }
+
+        var sourceId = button.getAttribute("data-source-id");
+        var source = sourceId ? document.getElementById(sourceId) : null;
+        copyText(source ? (source.textContent || "") : "");
+    });
+})();
+</script>
+

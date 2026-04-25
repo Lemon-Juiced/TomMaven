@@ -1,0 +1,6 @@
+{
+  "title": "TomMaven",
+  "icon": "src/main/resources/tommaven_icon.png",
+  "description": "A lightweight Maven frontend using Tomcat.",
+  "repoSubdir": "repository"
+}
