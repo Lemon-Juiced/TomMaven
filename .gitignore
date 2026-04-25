@@ -13,6 +13,9 @@ target/
 *.iml
 *.ipr
 
+### .smarttomcat (IntelliJ IDEA plugin) ###
+.smarttomcat/
+
 ### Eclipse ###
 .apt_generated
 .classpath
